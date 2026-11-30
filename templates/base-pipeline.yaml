@@ -30,7 +30,7 @@ parameters:
     default: '3000'
   - name: prodUseVirtualMachine
     type: boolean
-    default: true
+    default: false
   - name: runSecurityScan
     type: boolean
     default: true
@@ -59,11 +59,11 @@ stages:
       runSecurityScan: ${{ parameters.runSecurityScan }}
       securityBreakBuild: ${{ parameters.securityBreakBuild }}
 
-  # Stage 3: Dev Deployment
+  # Stage 3: Dev GitOps Deployment
   - template: deploy-template.yml
     parameters:
       stageName: 'Deploy_Dev_Stage'
-      displayName: 'Stage 3: Deploy to Dev (Port ${{ parameters.devHostPort }})'
+      displayName: 'Stage 3: Deploy to Dev (GitOps)'
       dependsOn:
         - CI_Stage
         - Artifact_Verification_Stage
@@ -79,8 +79,13 @@ stages:
       hostPort: ${{ parameters.devHostPort }}
       containerPort: ${{ parameters.containerPort }}
       verifyArtifact: true
+      gitRepoUrl: '$(GIT-REPO-URL)'
+      gitBranch: '$(GIT-BRANCH)'
+      gitManifestPath: '$(GIT-MANIFEST-PATH)'
+      gitUserName: '$(GIT-USER-NAME)'
+      gitUserEmail: '$(GIT-USER-EMAIL)'
 
-  # Stage 4: Self-Contained Active DAST Scan (Option 2)
+  # Stage 4: Self-Contained Active DAST Scan
   - template: dast-template.yaml
     parameters:
       stageName: 'Staging_DAST_Stage'
@@ -92,11 +97,11 @@ stages:
       acrServiceConnection: ${{ parameters.acrServiceConnection }}
       fullImage: '$(FULL_IMAGE)'
 
-  # Stage 5: Production Deployment (Gated on Dev + Active DAST + Manual Approval)
+  # Stage 5: Production GitOps Deployment (Gated on Dev + Active DAST + Manual Approval)
   - template: deploy-template.yml
     parameters:
       stageName: 'Deploy_Prod_Stage'
-      displayName: 'Stage 5: Deploy to Prod (Port ${{ parameters.prodHostPort }})'
+      displayName: 'Stage 5: Deploy to Prod (GitOps)'
       dependsOn:
         - Deploy_Dev_Stage
         - Staging_DAST_Stage
@@ -111,4 +116,9 @@ stages:
       nodeEnv: 'production'
       hostPort: ${{ parameters.prodHostPort }}
       containerPort: ${{ parameters.containerPort }}
-      verifyArtifact: false
+      verifyArtifact: true
+      gitRepoUrl: '$(GIT-REPO-URL)'
+      gitBranch: '$(GIT-BRANCH)'
+      gitManifestPath: '$(GIT-MANIFEST-PATH)'
+      gitUserName: '$(GIT-USER-NAME)'
+      gitUserEmail: '$(GIT-USER-EMAIL)'
