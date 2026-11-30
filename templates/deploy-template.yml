@@ -34,6 +34,20 @@ parameters:
   - name: verifyArtifact
     type: boolean
     default: false
+  - name: gitRepoUrl
+    type: string
+  - name: gitBranch
+    type: string
+    default: 'main'
+  - name: gitManifestPath
+    type: string
+    default: 'k8s/deployment.yaml'
+  - name: gitUserName
+    type: string
+    default: 'azure-devops-gitops'
+  - name: gitUserEmail
+    type: string
+    default: 'devops@users.noreply.github.com'
 
 stages:
   - stage: ${{ parameters.stageName }}
@@ -57,7 +71,7 @@ stages:
             deploy:
               steps:
                 - checkout: self
-                  persistCredentials: true
+                  persistCredentials: false
                   clean: true
 
                 - ${{ if eq(parameters.verifyArtifact, true) }}:
@@ -71,16 +85,25 @@ stages:
 
                 - bash: |
                     set -e
-                    TARGET_MANIFEST="k8s/deployment.yaml"
-                    if [ ! -f "$TARGET_MANIFEST" ]; then
-                      echo "##vso[task.logissue type=error]Missing $TARGET_MANIFEST in repository."
+                    if [ -z "$MAPPED_GIT_PAT" ]; then
+                      echo "##vso[task.logissue type=error]GIT-PAT is missing or empty in variable group ${{ parameters.variableGroup }}."
                       exit 1
                     fi
 
-                    git config user.name "azure-devops-gitops"
-                    git config user.email "devops@local.invalid"
-                    git checkout main
-                    git pull origin main
+                    TARGET_MANIFEST="${{ parameters.gitManifestPath }}"
+                    if [ ! -f "$TARGET_MANIFEST" ]; then
+                      echo "##vso[task.logissue type=error]Manifest not found at $TARGET_MANIFEST."
+                      exit 1
+                    fi
+
+                    B64_PAT=$(printf "x-access-token:%s" "$MAPPED_GIT_PAT" | base64 | tr -d '\n')
+
+                    git config user.name "${{ parameters.gitUserName }}"
+                    git config user.email "${{ parameters.gitUserEmail }}"
+                    git remote set-url origin "${{ parameters.gitRepoUrl }}"
+
+                    git -c http.extraheader="AUTHORIZATION: basic ${B64_PAT}" fetch origin "${{ parameters.gitBranch }}"
+                    git checkout -B "${{ parameters.gitBranch }}" "origin/${{ parameters.gitBranch }}"
 
                     sed -i "s|image: azuredevopsrdj.azurecr.io/fleet-app:.*|image: ${{ parameters.fullImage }}|g" "$TARGET_MANIFEST"
 
@@ -91,5 +114,7 @@ stages:
 
                     git add "$TARGET_MANIFEST"
                     git commit -m "chore(gitops): deploy ${{ parameters.fullImage }} to ${{ parameters.environmentName }} [skip ci]"
-                    git push origin HEAD:main
-                  displayName: 'Update GitOps Manifest (${{ parameters.environmentName }})'
+                    git -c http.extraheader="AUTHORIZATION: basic ${B64_PAT}" push origin "HEAD:${{ parameters.gitBranch }}"
+                  displayName: 'Push Image Tag to GitHub (${{ parameters.environmentName }})'
+                  env:
+                    MAPPED_GIT_PAT: $(GIT-PAT)
