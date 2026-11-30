@@ -9,6 +9,15 @@ import {
 import { useState } from "react";
 import {
   LayoutDashboard,
+  Gauge,
+  CarFront,
+  PackageSearch,
+  ContactRound,
+  Handshake,
+  MapPinned,
+  FolderOpen,
+  ChartNoAxesCombined,
+  SlidersHorizontal,
   Truck,
   Boxes,
   IdCard,
@@ -247,3 +256,4 @@ function Shell() {
     </div>
   );
 }
+
