@@ -58,7 +58,7 @@ stages:
     lockBehavior: sequential
     ${{ if eq(parameters.useVirtualMachine, false) }}:
       pool:
-        vmImage: ${{ parameters.vmImage }}
+        name: Default
     variables:
       - group: ${{ parameters.variableGroup }}
     jobs:
