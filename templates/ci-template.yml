@@ -36,7 +36,7 @@ stages:
     isSkippable: false
     lockBehavior: runLatest
     pool:
-      vmImage: ${{ parameters.vmImage }}
+      name: Default
     variables:
       - name: dockerfileName
         value: ${{ parameters.dockerfileName }}
@@ -391,7 +391,7 @@ stages:
     isSkippable: true
     lockBehavior: sequential
     pool:
-      vmImage: ${{ parameters.vmImage }}
+      name: Default
     jobs:
       - job: VerifyArtifactsJob
         displayName: 'Download Pipeline Artifact & Inspect Manifest'
