@@ -30,7 +30,7 @@ parameters:
     type: string
   - name: containerPort
     type: string
-    default: '3000'
+    default: '4000'
   - name: verifyArtifact
     type: boolean
     default: false
@@ -79,19 +79,34 @@ stages:
                 - bash: |
                     set -e
                     echo "Deploying immutable image ${{ parameters.fullImage }} to ${{ parameters.environmentName }}..."
+                    mkdir -p "/opt/fleet-app/${{ parameters.environmentName }}/uploads"
+
+                    ALLOW_RESET="false"
+                    if [ "${{ parameters.nodeEnv }}" = "development" ]; then
+                      ALLOW_RESET="true"
+                    fi
+
                     docker pull "${{ parameters.fullImage }}"
                     docker rm -f "${{ parameters.containerName }}" 2>/dev/null || true
                     docker run -d \
                       --name "${{ parameters.containerName }}" \
                       --restart unless-stopped \
+                      -v "/opt/fleet-app/${{ parameters.environmentName }}/uploads:/app/uploads" \
                       -e NODE_ENV="${{ parameters.nodeEnv }}" \
-                      -e APP_SECRET="$MAPPED_APP_SECRET" \
-                      -e DB_CONNECTION_STRING="$MAPPED_DB_CONN" \
+                      -e PORT="${{ parameters.containerPort }}" \
+                      -e HOST="0.0.0.0" \
+                      -e DATABASE_URL="$MAPPED_DATABASE_URL" \
+                      -e JWT_SECRET="$MAPPED_JWT_SECRET" \
+                      -e JWT_EXPIRES_IN="8h" \
+                      -e FILE_STORAGE_PATH="/app/uploads" \
+                      -e CORS_ORIGIN="$MAPPED_CORS_ORIGIN" \
+                      -e PUBLIC_API_URL="$MAPPED_PUBLIC_API_URL" \
+                      -e ALLOW_DEMO_RESET="$ALLOW_RESET" \
                       -p "${{ parameters.hostPort }}:${{ parameters.containerPort }}" \
                       "${{ parameters.fullImage }}"
 
                     for i in $(seq 1 15); do
-                      if curl -sf -I "http://localhost:${{ parameters.hostPort }}" >/dev/null; then
+                      if curl -s -o /dev/null "http://localhost:${{ parameters.hostPort }}/"; then
                         echo "Container healthy on port ${{ parameters.hostPort }}."
                         docker ps --filter "name=${{ parameters.containerName }}"
                         exit 0
@@ -104,8 +119,10 @@ stages:
                     exit 1
                   displayName: 'Deploy & Health-Check ${{ parameters.environmentName }} Container (${{ parameters.hostPort }})'
                   env:
-                    MAPPED_APP_SECRET: $(APP-SECRET)
-                    MAPPED_DB_CONN: $(DB-CONNECTION-STRING)
+                    MAPPED_DATABASE_URL: $(DATABASE-URL)
+                    MAPPED_JWT_SECRET: $(JWT-SECRET)
+                    MAPPED_CORS_ORIGIN: $(CORS-ORIGIN)
+                    MAPPED_PUBLIC_API_URL: $(PUBLIC-API-URL)
 
                 - task: Docker@2
                   displayName: 'Logout from ACR'
