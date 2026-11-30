@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fleet-app
+  namespace: fleet-app
+  labels:
+    app: fleet-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fleet-app
+  template:
+    metadata:
+      labels:
+        app: fleet-app
+    spec:
+      imagePullSecrets:
+        - name: acr-pull-secret
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fleet-app
+          image: azuredevopsrdj.azurecr.io/fleet-app:83
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: PORT
+              value: "3000"
+            - name: HOST
+              value: "0.0.0.0"
+            - name: JWT_EXPIRES_IN
+              value: "8h"
+            - name: FILE_STORAGE_PATH
+              value: "/app/uploads"
+            - name: CORS_ORIGIN
+              value: "http://localhost:30080"
+            - name: PUBLIC_API_URL
+              value: "http://localhost:30080"
+            - name: ALLOW_DEMO_RESET
+              value: "false"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: fleet-app-secrets
+                  key: JWT_SECRET
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: uploads-storage
+              mountPath: /app/uploads
+      volumes:
+        - name: uploads-storage
+          persistentVolumeClaim:
+            claimName: fleet-app-uploads-pvc
