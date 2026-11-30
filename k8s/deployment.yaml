@@ -22,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: fleet-app
-          image: azuredevopsrdj.azurecr.io/fleet-app:83
+          image: azuredevopsrdj.azurecr.io/fleet-app:85
           imagePullPolicy: Always
           ports:
             - containerPort: 3000
