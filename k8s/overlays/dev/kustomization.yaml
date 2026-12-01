@@ -8,7 +8,7 @@ resources:
 
 images:
   - name: azuredevopsrdj.azurecr.io/fleet-app
-    newTag: "latest"
+    newTag: "88"
 
 patches:
   - target:
