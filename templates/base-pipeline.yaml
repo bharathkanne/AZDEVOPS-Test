@@ -59,7 +59,7 @@ stages:
       runSecurityScan: ${{ parameters.runSecurityScan }}
       securityBreakBuild: ${{ parameters.securityBreakBuild }}
 
-  # Stage 3: Dev GitOps Deployment
+  # Stage 3: Dev GitOps Deployment (updates k8s/overlays/dev/kustomization.yaml)
   - template: deploy-template.yml
     parameters:
       stageName: 'Deploy_Dev_Stage'
@@ -81,7 +81,7 @@ stages:
       verifyArtifact: true
       gitRepoUrl: '$(GIT-REPO-URL)'
       gitBranch: '$(GIT-BRANCH)'
-      gitManifestPath: '$(GIT-MANIFEST-PATH)'
+      gitManifestPath: '$(DEV-GIT-MANIFEST-PATH)'
       gitUserName: '$(GIT-USER-NAME)'
       gitUserEmail: '$(GIT-USER-EMAIL)'
 
@@ -97,7 +97,7 @@ stages:
       acrServiceConnection: ${{ parameters.acrServiceConnection }}
       fullImage: '$(FULL_IMAGE)'
 
-  # Stage 5: Production GitOps Deployment (Gated on Dev + Active DAST + Manual Approval)
+  # Stage 5: Production GitOps Deployment (updates k8s/overlays/prod/kustomization.yaml)
   - template: deploy-template.yml
     parameters:
       stageName: 'Deploy_Prod_Stage'
@@ -119,6 +119,6 @@ stages:
       verifyArtifact: true
       gitRepoUrl: '$(GIT-REPO-URL)'
       gitBranch: '$(GIT-BRANCH)'
-      gitManifestPath: '$(GIT-MANIFEST-PATH)'
+      gitManifestPath: '$(PROD-GIT-MANIFEST-PATH)'
       gitUserName: '$(GIT-USER-NAME)'
       gitUserEmail: '$(GIT-USER-EMAIL)'
