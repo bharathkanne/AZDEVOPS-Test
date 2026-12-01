@@ -41,7 +41,6 @@ parameters:
     default: 'main'
   - name: gitManifestPath
     type: string
-    default: 'k8s/deployment.yaml'
   - name: gitUserName
     type: string
     default: 'azure-devops-gitops'
@@ -85,38 +84,57 @@ stages:
 
                 - bash: |
                     set -e
-                    if [ -z "$MAPPED_GIT_PAT" ]; then
-                      echo "##vso[task.logissue type=error]GIT-PAT is missing or empty in variable group ${{ parameters.variableGroup }}."
+                    for var_name in MAPPED_GIT_PAT MAPPED_GIT_REPO_URL MAPPED_GIT_BRANCH MAPPED_GIT_MANIFEST_PATH MAPPED_GIT_USER_NAME MAPPED_GIT_USER_EMAIL; do
+                      val="${!var_name}"
+                      if [ -z "$val" ] || [[ "$val" == \$\(*\) ]]; then
+                        echo "##vso[task.logissue type=error]Missing or unexpanded variable mapped to $var_name in variable group ${{ parameters.variableGroup }}."
+                        exit 1
+                      fi
+                    done
+
+                    if [ ! -f "$MAPPED_GIT_MANIFEST_PATH" ]; then
+                      echo "##vso[task.logissue type=error]Manifest not found at $MAPPED_GIT_MANIFEST_PATH."
                       exit 1
                     fi
 
-                    TARGET_MANIFEST="${{ parameters.gitManifestPath }}"
-                    if [ ! -f "$TARGET_MANIFEST" ]; then
-                      echo "##vso[task.logissue type=error]Manifest not found at $TARGET_MANIFEST."
-                      exit 1
-                    fi
+                    CLEAN_PAT=$(printf '%s' "$MAPPED_GIT_PAT" | tr -d '\r\n ')
+                    ASKPASS_SCRIPT="$(mktemp)"
+                    chmod 700 "$ASKPASS_SCRIPT"
+                    cat << 'EOF' > "$ASKPASS_SCRIPT"
+                    #!/usr/bin/env bash
+                    case "$1" in
+                      Username*) echo "x-access-token" ;;
+                      Password*) echo "$CLEAN_PAT" ;;
+                    esac
+                    EOF
+                    trap 'rm -f "$ASKPASS_SCRIPT"' EXIT
 
-                    B64_PAT=$(printf "x-access-token:%s" "$MAPPED_GIT_PAT" | base64 | tr -d '\n')
+                    git config user.name "$MAPPED_GIT_USER_NAME"
+                    git config user.email "$MAPPED_GIT_USER_EMAIL"
+                    git remote set-url origin "$MAPPED_GIT_REPO_URL"
 
-                    git config user.name "${{ parameters.gitUserName }}"
-                    git config user.email "${{ parameters.gitUserEmail }}"
-                    git remote set-url origin "${{ parameters.gitRepoUrl }}"
-
-                    git -c http.extraheader="AUTHORIZATION: basic ${B64_PAT}" fetch origin "${{ parameters.gitBranch }}"
-                    git checkout -B "${{ parameters.gitBranch }}" "origin/${{ parameters.gitBranch }}"
+                    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$ASKPASS_SCRIPT" CLEAN_PAT="$CLEAN_PAT" \
+                      git -c credential.helper= fetch origin "$MAPPED_GIT_BRANCH"
+                    git checkout -B "$MAPPED_GIT_BRANCH" "origin/${MAPPED_GIT_BRANCH}"
 
                     IMAGE_TAG="${{ parameters.fullImage }}"
                     IMAGE_TAG="${IMAGE_TAG##*:}"
                     sed -i "s|newTag: .*|newTag: \"${IMAGE_TAG}\"|g" "$MAPPED_GIT_MANIFEST_PATH"
 
-                    if git diff --quiet "$TARGET_MANIFEST"; then
-                      echo "No image tag change detected in $TARGET_MANIFEST."
+                    if git diff --quiet "$MAPPED_GIT_MANIFEST_PATH"; then
+                      echo "No image tag change detected in $MAPPED_GIT_MANIFEST_PATH."
                       exit 0
                     fi
 
-                    git add "$TARGET_MANIFEST"
+                    git add "$MAPPED_GIT_MANIFEST_PATH"
                     git commit -m "chore(gitops): deploy ${{ parameters.fullImage }} to ${{ parameters.environmentName }} [skip ci]"
-                    git -c http.extraheader="AUTHORIZATION: basic ${B64_PAT}" push origin "HEAD:${{ parameters.gitBranch }}"
+                    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$ASKPASS_SCRIPT" CLEAN_PAT="$CLEAN_PAT" \
+                      git -c credential.helper= push origin "HEAD:${MAPPED_GIT_BRANCH}"
                   displayName: 'Push Image Tag to GitHub (${{ parameters.environmentName }})'
                   env:
                     MAPPED_GIT_PAT: $(GIT-PAT)
+                    MAPPED_GIT_REPO_URL: $(GIT-REPO-URL)
+                    MAPPED_GIT_BRANCH: $(GIT-BRANCH)
+                    MAPPED_GIT_MANIFEST_PATH: ${{ parameters.gitManifestPath }}
+                    MAPPED_GIT_USER_NAME: $(GIT-USER-NAME)
+                    MAPPED_GIT_USER_EMAIL: $(GIT-USER-EMAIL)
