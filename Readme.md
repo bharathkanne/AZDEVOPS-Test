@@ -6,7 +6,7 @@ An end-to-end CI/CD, DevSecOps, and GitOps pipeline built with **TypeScript, Tan
 
 ## Architecture Flow
 
-![Fleet Ops DevSecOps & GitOps Architecture](./docs/architecture-flow.png)
+![Fleet Ops DevSecOps & GitOps Architecture](./src/Untitled - December 01, 2026 at 11.51.18.png
 
 ---
 
