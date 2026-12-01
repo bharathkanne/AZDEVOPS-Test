@@ -25,7 +25,7 @@ patches:
             value: "development"
   - target:
       kind: Service
-      name: fleet-app-service
+      name: fleet-app-svc
     patch: |-
       - op: replace
         path: /spec/ports/0/nodePort
