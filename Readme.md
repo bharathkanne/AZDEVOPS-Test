@@ -6,21 +6,7 @@ An end-to-end CI/CD, DevSecOps, and GitOps pipeline built with **TypeScript, Tan
 
 ## Architecture Flow
 
-```mermaid
-flowchart LR
-    GH["GitHub Repo"] -->|Push| CI["Stage 1: CI & Security Scans<br/>Semgrep • SCA • MSDO • Trivy"]
-    CI -->|Push Tag| ACR["Azure Container Registry"]
-    CI --> Verify["Stage 2: Verify Artifact"]
-    Verify --> Dev["Stage 3: Dev GitOps Commit"]
-    Dev --> DAST["Stage 4: OWASP ZAP DAST"]
-    DAST -->|Approval| Prod["Stage 5: Prod GitOps Commit"]
-
-    KV["Azure Key Vault"] -.->|Secrets & Paths| Dev & Prod
-    Dev & Prod -->|Update newTag| GH
-    GH -->|Auto-Sync| Argo["Argo CD"]
-    ACR -->|Pull Image| K8s["Kubernetes (Dev :30081 | Prod :30080)"]
-    Argo --> K8s
-```
+![Fleet Ops DevSecOps & GitOps Architecture](./docs/architecture-flow.png)
 
 ---
 
@@ -38,6 +24,8 @@ flowchart LR
 
 ```text
 ├── src/                        # Application source code
+├── docs/
+│   └── architecture-flow.png   # End-to-end DevSecOps & GitOps flow diagram
 ├── test.Dockerfile             # Multi-stage production Dockerfile
 ├── azure-pipelines.yml         # Pipeline entrypoint
 ├── templates/                  # CI, Verify, Deploy (GitOps), DAST & Cleanup YAML templates
