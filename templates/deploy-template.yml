@@ -105,7 +105,9 @@ stages:
                     git -c http.extraheader="AUTHORIZATION: basic ${B64_PAT}" fetch origin "${{ parameters.gitBranch }}"
                     git checkout -B "${{ parameters.gitBranch }}" "origin/${{ parameters.gitBranch }}"
 
-                    sed -i "s|image: azuredevopsrdj.azurecr.io/fleet-app:.*|image: ${{ parameters.fullImage }}|g" "$TARGET_MANIFEST"
+                    IMAGE_TAG="${{ parameters.fullImage }}"
+                    IMAGE_TAG="${IMAGE_TAG##*:}"
+                    sed -i "s|newTag: .*|newTag: \"${IMAGE_TAG}\"|g" "$MAPPED_GIT_MANIFEST_PATH"
 
                     if git diff --quiet "$TARGET_MANIFEST"; then
                       echo "No image tag change detected in $TARGET_MANIFEST."
