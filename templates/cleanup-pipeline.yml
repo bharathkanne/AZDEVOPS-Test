@@ -1,0 +1,44 @@
+trigger: none
+pr: none
+
+schedules:
+  - cron: "0 20 * * *" # Runs daily at 01:30 AM IST (20:00 UTC)
+    displayName: Daily Self-Hosted Agent & Docker Cleanup
+    branches:
+      include:
+        - main
+    always: true
+
+pool:
+  name: Default
+
+jobs:
+  - job: AgentWorkspaceCleanup
+    displayName: "Prune Old Docker Layers, Containers & Agent Temp Files"
+    timeoutInMinutes: 15
+    steps:
+      - checkout: none
+
+      - bash: |
+          set -e
+          echo "=== Disk Usage Before Cleanup ==="
+          df -h /
+          docker system df
+
+          echo "=== Pruning Stopped Containers, Unused Networks & Dangling/Old Images (>48h) ==="
+          docker system prune -af \
+            --filter "until=48h" \
+            --filter "label!=name.minikube.sigs.k8s.io"
+
+          echo "=== Pruning Docker Builder Cache (>48h) ==="
+          docker builder prune -af --filter "until=48h"
+
+          echo "=== Cleaning Old Azure DevOps Temp & Diagnostic Logs (>7 days) ==="
+          if [ -d "$(Agent.TempDirectory)" ]; then
+            find "$(Agent.TempDirectory)" -mindepth 1 -mtime +7 -exec rm -rf {} + 2>/dev/null || true
+          fi
+
+          echo "=== Disk Usage After Cleanup ==="
+          df -h /
+          docker system df
+        displayName: "Run Safe Docker & Workspace Cleanup"
